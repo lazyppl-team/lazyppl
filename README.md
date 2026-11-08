@@ -1,6 +1,6 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="https://lazyppl.org/brand/lockup-dark.svg"><img width="201" height="64" src="https://lazyppl.org/brand/lockup.svg" alt="LazyPPL"></picture>
 
-[![Hackage](https://img.shields.io/hackage/v/lazyppl?color=0B9A9C)](https://hackage.haskell.org/package/lazyppl) [![CI](https://github.com/lazyppl-team/lazyppl/actions/workflows/ci.yml/badge.svg)](https://github.com/lazyppl-team/lazyppl/actions/workflows/ci.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-002147)](https://github.com/lazyppl-team/lazyppl/blob/master/LICENSE) [![website: lazyppl.org](https://img.shields.io/badge/website-lazyppl.org-0B9A9C)](https://lazyppl.org) [![open in GitHub Codespaces](https://img.shields.io/badge/open%20in-Codespaces-0B9A9C?logo=github)](https://codespaces.new/lazyppl-team/lazyppl)
+[![Hackage](https://img.shields.io/hackage/v/lazyppl?color=0B9A9C)](https://hackage.haskell.org/package/lazyppl) [![CI](https://github.com/lazyppl-team/lazyppl/actions/workflows/ci.yml/badge.svg)](https://github.com/lazyppl-team/lazyppl/actions/workflows/ci.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-0B9A9C)](https://github.com/lazyppl-team/lazyppl/blob/master/LICENSE) [![website: lazyppl.org](https://img.shields.io/badge/website-lazyppl.org-0B9A9C)](https://lazyppl.org) [![open in GitHub Codespaces](https://img.shields.io/badge/open%20in-Codespaces-0B9A9C?logo=github)](https://codespaces.new/lazyppl-team/lazyppl)
 
 LazyPPL is a Haskell library for Bayesian probabilistic programming, drawing on the fact that lazy data structures are a natural idiom for programming with infinite-dimensional Bayesian methods such as Poisson/Gaussian/Dirichlet processes.
 
@@ -15,12 +15,69 @@ Laziness lets us specify non-parametric models cleanly: processes or infinite-di
 * point processes: `poissonPP :: Double -> Double -> Prob [Double]` (in the example demos)
 * Dirichlet processes: `dp :: Double -> Prob a -> Prob (Prob a)`
 
+## Regression with a Wiener process prior
+
+From [WienerDemo](https://lazyppl.org/examples/WienerDemo/):
+
+```haskell
+dataset :: [(Double, Double)]
+dataset = [(0,0.6), (1, 0.7), (2,1.2), (3,3.2), (4,6.8), (5, 8.2), (6,8.4)]
+
+example :: Meas (Double -> Double)
+example = do g <- sample wiener
+             a <- sample $ normal 0 3
+             let f x = a + 2 * (g x)
+             forM_ dataset (\(x,y) -> scoreLog $ Exp $ normalLogPdf (f x) 0.3 y)
+             return f
+```
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/wiener-full-dark.svg"><img src="docs/images/wiener-full-light.svg" alt="Wiener process regression"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lazyppl-team/lazyppl/master/docs/vhs/repl-dark.gif"><img src="https://raw.githubusercontent.com/lazyppl-team/lazyppl/master/docs/vhs/repl.gif" alt="LazyPPL in a REPL"></picture>
+
+Sampling a posterior mean in the REPL.
+
+## Quick reference
+
+From [LazyPPL](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html):
+
+| Name | Type | Description |
+|---|---|---|
+| [`Tree`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#t:Tree) | `data Tree` | A `Tree` here is a lazy, infinitely wide and infinitely deep rose tree, labelled by Doubles. |
+| [`Prob`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#t:Prob) | `newtype Prob a` | A probability distribution over a is a function `Tree -> a`. |
+| [`Meas`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#t:Meas) | `newtype Meas a` | An unnormalized measure is represented by a probability distribution over pairs of a weight and a result. |
+| [`uniform`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:uniform) | `Prob Double` | A uniform sample from the open interval (0,1) is a building block for probability distributions. |
+| [`sample`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:sample) | `Prob a -> Meas a` | Regard a probability measure as an unnormalized measure. |
+| [`score`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:score) | `Double -> Meas ()` | A one point measure with a given score (or weight, or mass, or likelihood), which should be a non-negative real number. |
+| [`scoreLog`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:scoreLog) | `Log Double -> Meas ()` | `score` with the weight given by its natural logarithm, so the weight may exceed the range of `Double`. |
+| [`scoreProductLog`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:scoreProductLog) | `Product (Log Double) -> Meas ()` | `scoreLog` with the weight wrapped in `Product`, the form in which `Meas` accumulates weights. |
+| [`mh`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:mh) | `Double -> Meas a -> IO [(a, Product (Log Double))]` | Produce a stream of samples, using Metropolis Hastings simulation. |
+| [`mhirreducible`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:mhirreducible) | `Double -> Double -> Meas a -> IO [(a, Product (Log Double))]` | Irreducible form of `mh`. |
+| [`weightedsamples`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:weightedsamples) | `Meas a -> IO [(a, Log Double)]` | Runs an unnormalized measure and gets out a stream of (result,weight) pairs. |
+| [`wis`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:wis) | `Int -> Meas a -> IO [a]` | Weighted importance sampling first draws n weighted samples, and then samples a stream of results from that, regarded as an empirical distribution. |
+| [`every`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:every) | `Int -> [a] -> [a]` | Useful function which thins out a stream of results, as is common in Markov Chain Monte Carlo simulation. |
+| [`randomTree`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:randomTree) | `RandomGen g => g -> Tree` | Generate a tree with labels drawn uniformly from the open interval (0,1). |
+| [`runProb`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL.html#v:runProb) | `Prob a -> Tree -> a` | `runProb` runs a probability deterministically, given a source of randomness. |
+
+From [LazyPPL.Distributions](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html):
+
+| Name | Type | Description |
+|---|---|---|
+| [`normal`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:normal) | `Double -> Double -> Prob Double` | Normal distribution |
+| [`exponential`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:exponential) | `Double -> Prob Double` | Exponential distribution |
+| [`gamma`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:gamma) | `Double -> Double -> Prob Double` | Gamma distribution |
+| [`beta`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:beta) | `Double -> Double -> Prob Double` | Beta distribution |
+| [`poisson`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:poisson) | `Double -> Prob Integer` | Poisson distribution. |
+| [`dirichlet`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:dirichlet) | `[Double] -> Prob [Double]` | Dirichlet distribution |
+| [`uniformbounded`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:uniformbounded) | `Double -> Double -> Prob Double` | Continuous uniform distribution on a bounded interval |
+| [`bernoulli`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:bernoulli) | `Double -> Prob Bool` | Bernoulli distribution |
+| [`uniformdiscrete`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:uniformdiscrete) | `Int -> Prob Int` | Discrete uniform distribution on [0, ..., n-1] |
+| [`categorical`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:categorical) | `[Double] -> Prob Int` | Categorical distribution: Takes a list of k numbers that sum to 1, and returns a random number between 0 and (k-1), weighted accordingly. |
+| [`iid`](https://hackage.haskell.org/package/lazyppl/docs/LazyPPL-Distributions.html#v:iid) | `Prob a -> Prob [a]` | Returns an infinite stream of samples from the given distribution. |
 
 ## Examples
 
-* [`WienerDemo`](https://lazyppl.org/examples/WienerDemo/) ([`lhs`](examples/models/WienerDemo.lhs)) is a simple implementation of regression using a Wiener process. Via maintaining a hidden table of previous calls, it appears to be a bona fide random function $R\to R$ constructed lazily. Some values are sampled during simulation, others during plotting.
-
-![Wiener process regression](https://lazyppl.org/images/wiener-reg.svg)
+* [`WienerDemo`](https://lazyppl.org/examples/WienerDemo/) ([`lhs`](examples/models/WienerDemo.lhs)) is a simple implementation of regression using a Wiener process. Via maintaining a hidden table of previous calls, it appears to be a bona fide random function ℝ → ℝ constructed lazily. Some values are sampled during simulation, others during plotting.
 
 * [`RegressionDemo`](https://lazyppl.org/examples/RegressionDemo/) ([`lhs`](examples/models/RegressionDemo.lhs)) demonstrates piecewise linear regression. The change points are drawn from a lazy Poisson process.
 
@@ -32,7 +89,7 @@ Laziness lets us specify non-parametric models cleanly: processes or infinite-di
 
 * [`ProgramInduction`](https://lazyppl.org/examples/ProgramInductionDemo/) ([`lhs`](examples/models/ProgramInductionDemo.lhs)) is a simple example of program induction over an arithmetic language. Random expressions are represented as an infinite forest with a finite path through it.
 
-![Program induction](https://lazyppl.org/images/programinduction-reg.svg)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/program-full-dark.svg"><img src="docs/images/program-full-light.svg" alt="Program induction"></picture>
 
 * Feature extraction via the [Indian Buffet Process](examples/models/AdditiveClustering.hs), and relation inference via the [Mondrian Process](examples/models/MondrianExample.hs) and a Chinese-Restaurant-Process-based [Infinite Relational Model](examples/models/IrmTest.hs).
 
